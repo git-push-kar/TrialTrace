@@ -1,0 +1,19 @@
+﻿evidence,verdict
+"The abstract gives the MONALEESA-7 registration and identifies investigator-assessed progression-free survival as the primary endpoint. Findings reports it for the 672 randomized participants, consistent with the registry.",primary
+MONALEESA-7 researchers report another analysis of overall survival after a median 53.5 months of follow-up. The abstract describes an earlier overall-survival analysis.,follow_up
+"The investigators combined data from MONALEESA-2, -3 and -7 and compared outcomes by age. Conclusions maps MONALEESA-7 to NCT02278120.",pooled
+"The authors summarize the MONALEESA program, describe previous MONALEESA-7 findings and give the trial registration in the abstract.",mentions
+The Methods identifies NCT00102804 and progression-free survival as its primary endpoint. Findings analyzes the randomized pemetrexed and placebo groups for this endpoint.,primary
+"The Mumbai trial randomized 350 women to locoregional treatment or no locoregional treatment. The paper reports overall survival by randomized group, matching a registered primary outcome.",primary
+"The paper identifies NCT00312845, compares rituximab with and without bortezomib in randomized groups, and reports the registered progression-free survival endpoint.",primary
+The article identifies UKHAN1 as NCT00002476 and reports survival and recurrence after ten years of follow-up.,follow_up
+START investigators report updated overall survival after approximately 20 additional months of median follow-up. The abstract includes NCT00409188.,follow_up
+"The validation set combines participants from two pazopanib trials, including NCT00334282. COMPARZ supplies the separate test set.",pooled
+Methods lists NCT00384176 among five studies whose datasets were combined to compare outcomes by sex. Results describes the combined cohort.,pooled
+"The authors describe a review of aflibercept and summarize results from the VITAL trial, identified as NCT00532155.",mentions
+"The publication summarizes a previously published discontinuation analysis. The original research identifies NAVIGATE, NCT02576431, as a contributing study.",mentions
+"The exploratory analysis uses tumor samples from MONALEESA-2, -3 and -7 together to study whether biomarker-defined subtypes relate to progression-free survival.",pooled
+"The dose-reduction analysis pools data from MONALEESA-2, -3 and -7. Methods specifies which MONALEESA-7 participants were included.",pooled
+The review uses MONALEESA-7 as an example of a trial that collected patient-reported outcomes and lists its trial ID among examples.,mentions
+The study analyzes a pooled set of circulating tumor DNA and progression-free survival data from the MONALEESA phase III trials. The listed IDs include NCT02278120.,pooled
+"The quality-of-life analysis uses data from MONALEESA-2, -3 and -7. Methods explicitly describes the premenopausal and perimenopausal participants contributed by MONALEESA-7.",pooled

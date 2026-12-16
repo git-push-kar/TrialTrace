@@ -22,5 +22,13 @@
     "pooled": 11,
     "mentions": 3
   },
-  "human_labels": 0
+  "human_labels": 0,
+  "assistant_review": {
+    "pairs_checked": 827,
+    "four_role_verdicts": 309,
+    "outside_taxonomy": 437,
+    "insufficient_evidence": 81,
+    "unchecked_pairs": 0,
+    "approval_status": "pending"
+  }
 }

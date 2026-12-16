@@ -1,5 +1,4 @@
 import argparse
-from importlib import import_module
 
 from tracker import service, store
 
@@ -16,15 +15,10 @@ def main():
     commands.add_parser("tables", help="Show the local database path and table row counts")
     args = parser.parse_args()
     if args.command == "refresh":
-        assistant = None
-        if args.assistant:
-            module, separator, function = args.assistant.partition(":")
-            if not separator:
-                parser.error("--assistant expects MODULE:FUNCTION")
-            assistant = getattr(import_module(module), function)
         try:
+            assistant = service.load_assistant(args.assistant) if args.assistant else None
             runs = service.refresh_trial(args.nct_id, not args.abstract_only, assistant)
-        except (ValueError, service.TrialFetchError) as error:
+        except (ValueError, ImportError, AttributeError, service.TrialFetchError) as error:
             parser.error(str(error))
         for provider, status, details in runs:
             print(f"{provider} · {status} · {details}")

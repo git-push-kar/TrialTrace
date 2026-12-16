@@ -21,7 +21,7 @@ Open [the local Streamlit page](http://localhost:8501). Select **SQLite tables**
 
 ## Fetch and classify a trial
 
-In Streamlit, enter any valid NCT ID and click **Fetch and classify**. The page shows the live trial record, paper proposals and evidence. Source failures appear under **Source coverage**, and available records remain usable.
+In Streamlit, enter any valid NCT ID and click **Fetch and classify**. Expand a paper to see its proposed label, clickable evidence and the reason for any **Needs review** decision. Source failures appear under **Source coverage**.
 
 The CLI uses the same workflow. For example:
 
@@ -29,10 +29,10 @@ The CLI uses the same workflow. For example:
 .\.venv\Scripts\python.exe -m tracker refresh NCT02142738
 ```
 
-The refresh searches ClinicalTrials.gov and PubMed, then attempts Europe PMC XML for proposed follow-ups and unresolved candidates with a PubMed-linked PMCID. `--abstract-only` skips XML requests. Refresh adds candidates and updates rules proposals while keeping review decisions. Newly discovered papers can appear under **Needs review**.
+The refresh searches ClinicalTrials.gov and PubMed, then attempts Europe PMC XML for rule-proposed follow-ups and unresolved candidates with a PubMed-linked PMCID. `--abstract-only` skips XML requests. The hybrid combines the registry-aware rules with a local text classifier that uses the PubMed abstract and registered primary outcomes. Model signals show a passage whose removal lowered the model's score. Review decisions remain in the review history across refreshes.
+
+The app loads the trusted local model from `data/training/evaluation/text_classifier.joblib`. If that file is missing, refresh shows a warning and uses the rules. See the [training instructions](dataset/approval/REVIEW.md#supervised-comparison) to recreate the artifact from the reviewed data. The model was trained on oncology papers, and evaluation used the four resolved roles from the review dataset.
 
 ## Optional LLM
 
-The app and default CLI need no model or API key. To test an existing model adapter, pass `--assistant your_module:your_function` to `refresh`. The callable receives a dictionary containing the relevant trial fields, ambiguity reason, allowed roles and selected passages with numeric indices. It may return `None` to abstain or a dictionary with `role`, `reason` and `passage_indices`. Valid suggestions are saved for human review. Streamlit renders the stored records with Python.
-
-This pilot uses targeted rules and evidence excerpts. The 20-trial evaluation and broad extraction of numerical results are later milestones.
+The default workflow needs no LLM or API key. To use an existing LLM adapter in Streamlit, set `EVIDENCE_LLM_ADAPTER` to `your_module:your_function` before starting the app and select the optional checkbox when fetching. In the CLI, pass `--assistant your_module:your_function` to `refresh`. The callable receives the trial fields, ambiguity reason, allowed roles and selected passages with numeric indices. It may return `None` to abstain or a dictionary with `role`, `reason` and `passage_indices`. Valid suggestions are shown separately for human review.

@@ -2,11 +2,13 @@ import json
 import re
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
+from importlib import import_module
 from pathlib import Path
+from pickle import UnpicklingError
 from urllib.error import HTTPError
 from xml.etree.ElementTree import ParseError
 
-from tracker import sources, store
+from tracker import hybrid, sources, store
 from tracker.rules import ROLES, Passage, classify
 
 PILOT = "NCT02278120"
@@ -83,11 +85,22 @@ def seed_pilot(conn):
         """, (PILOT, "Pilot fixture", "ready", "Four curated papers from the source walkthrough."))
 
 
+def load_assistant(spec):
+    module, _, name = spec.partition(":")
+    if not module or not name:
+        raise ValueError("Specify the optional LLM adapter as MODULE:FUNCTION.")
+    assistant = getattr(import_module(module), name)
+    if not callable(assistant):
+        raise ValueError("The optional LLM adapter must be callable.")
+    return assistant
+
+
 def suggest_role(assistant, trial, outcomes, passages, proposal):
     """Optional adapter hook. The adapter receives text and returns a proposal."""
     if assistant is None or not proposal.ambiguous:
         return None
-    selected = [p for p in passages if p.section in ("Title", "Purpose", "Methods", "Results")][:12]
+    selected = [p for p in passages if p.section in
+                ("Title", "Abstract", "Purpose", "Methods", "Results")][:12]
     if not selected:
         return None
     answer = assistant({
@@ -159,6 +172,17 @@ def refresh_trial(nct_id, full_text=True, assistant=None):
     status = "ok" if len(papers) == len(candidates) else ("partial" if papers else "failed")
     runs.append(("PubMed", status, f"{len(papers)} publications fetched from {len(candidates)} PMIDs."))
 
+    model = None
+    if papers:
+        try:
+            model = hybrid.load_model()
+        except FileNotFoundError:
+            runs.append(("Hybrid classifier", "unavailable", "Local model file missing. Rules used for this refresh."))
+        except (OSError, ValueError, ImportError, AttributeError, EOFError, UnpicklingError):
+            runs.append(("Hybrid classifier", "unavailable", "Local model could not be loaded. Rules used for this refresh."))
+        else:
+            runs.append(("Hybrid classifier", "ok", f"{hybrid.HYBRID_VERSION} loaded."))
+
     proposed = [(paper, passages, classify(trial, outcomes, passages)) for paper, passages in papers]
     pmcids = list(dict.fromkeys(paper["pmcid"] for paper, _, proposal in proposed
                               if full_text and paper.get("pmcid")
@@ -174,14 +198,17 @@ def refresh_trial(nct_id, full_text=True, assistant=None):
     for paper, passages, proposal in proposed:
         access = "Abstract only" if len(passages) > 1 else "Title only"
         full = full_texts.get(paper.get("pmcid"))
+        all_passages = passages
         if full:
-            passages += full
-            proposal = classify(trial, outcomes, passages)
+            all_passages = passages + full
+            proposal = classify(trial, outcomes, all_passages)
             access = "Abstract and full text"
+        if model is not None:
+            proposal = hybrid.classify_live(model, trial, outcomes, passages, proposal)
         suggestion = None
-        if assistant and proposal.ambiguous:
+        if assistant and proposal.role is None and proposal.ambiguous:
             try:
-                suggestion = suggest_role(assistant, trial, outcomes, passages, proposal)
+                suggestion = suggest_role(assistant, trial, outcomes, all_passages, proposal)
             except Exception as error:
                 runs.append(("Optional LLM", "failed", type(error).__name__))
         links.extend(collect_links(trial, paper, proposal, origins[paper["pmid"]], access, suggestion))

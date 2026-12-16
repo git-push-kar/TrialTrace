@@ -1,8 +1,9 @@
 import json
+import os
 
 import streamlit as st
 
-from tracker import service, store
+from tracker import hybrid, service, store
 from tracker.rules import ROLES
 
 st.set_page_config(page_title="Clinical-trial evidence tracker", page_icon="🔎", layout="wide")
@@ -26,9 +27,13 @@ def show_paper(conn, link):
         st.markdown(f"[PubMed {link['pmid']}](https://pubmed.ncbi.nlm.nih.gov/{link['pmid']}/)")
         st.caption(link["text_available"])
         st.markdown("**Why this classification?**")
-        proposal = ROLES.get(link["proposed_role"], "No label proposed")
-        st.write(f"**Rules proposal** · {proposal}")
+        proposal = ROLES.get(link["proposed_role"], "Needs review")
+        method = "Hybrid classifier" if link["rule_version"] == hybrid.HYBRID_VERSION else "Rules"
+        st.write(f"**Proposed label** · {proposal}")
+        st.caption(method)
         st.write(link["reason"])
+        if link["decision"] == "verify":
+            st.write(f"**Verified label** · {ROLES[link['reviewed_role']]}")
         if link["review_reason"]:
             st.write(f"**Reviewer note** · {link['review_reason']}")
         evidence = store.rows(conn, """
@@ -41,6 +46,8 @@ def show_paper(conn, link):
                         f"[{item['locator']}]({item['source_url']})")
             st.write(item["excerpt"])
             st.caption(item["source_format"])
+            if item["kind"] == "model_signal":
+                st.caption("Removing this passage lowered the model’s score for its suggested label.")
         if link["llm_suggestion"] and status == "Needs review":
             suggestion = json.loads(link["llm_suggestion"])
             st.info(f"Optional LLM suggestion · {ROLES[suggestion['role']]} · {suggestion['reason']}")
@@ -147,8 +154,10 @@ with store.database() as conn:
 
 if page == "Trial evidence":
     selected = st.session_state.get("selected_trial", service.PILOT)
+    assistant_spec = os.environ.get("EVIDENCE_LLM_ADAPTER")
     with st.form("lookup"):
         entered = st.text_input("Trial ID", value=selected)
+        use_assistant = bool(assistant_spec) and st.checkbox("Request optional LLM suggestions for ambiguous papers")
         submitted = st.form_submit_button("Fetch and classify")
     if submitted:
         try:
@@ -157,16 +166,26 @@ if page == "Trial evidence":
             st.warning(str(error))
         else:
             st.session_state["selected_trial"] = selected
+            assistant = None
+            if use_assistant:
+                try:
+                    assistant = service.load_assistant(assistant_spec)
+                except (ValueError, ImportError, AttributeError) as error:
+                    st.warning(f"Could not enable the optional LLM adapter. Continuing without it. {error}")
             try:
                 with st.spinner(f"Fetching and classifying papers for {selected}…"):
-                    runs = service.refresh_trial(selected)
+                    runs = service.refresh_trial(selected, assistant=assistant)
             except service.TrialFetchError as error:
                 st.error(str(error))
             else:
+                for provider, status, details in runs:
+                    if provider == "Hybrid classifier" and status == "unavailable":
+                        st.warning(details)
                 if any(status in ("failed", "partial") for _, status, _ in runs):
                     st.warning("Some source requests failed. Available records are shown below. "
                                "See Source coverage for details.")
                 else:
                     st.success(f"Finished fetching and classifying {selected}.")
+    st.caption("The local text model was trained on oncology papers. Proposals can be reviewed and corrected.")
     with store.database() as conn:
         show_trial(conn, selected)

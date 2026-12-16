@@ -28,6 +28,7 @@ class Proposal:
     evidence: list[tuple[str, Passage]] = field(default_factory=list)
     pool_ids: tuple[str, ...] = ()
     ambiguous: bool = False
+    version: str = RULE_VERSION
 
 
 def contains(text, term):

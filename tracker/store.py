@@ -4,7 +4,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from tracker.rules import ROLES, RULE_VERSION
+from tracker.rules import ROLES
 
 TABLES = ("trial", "study_site", "registered_outcome", "publication",
           "trial_publication", "evidence", "review_event", "source_run")
@@ -77,10 +77,10 @@ def store_link(conn, nct, paper, origins, proposal, passages, assistant=None):
         ON CONFLICT(nct_id, pmid) DO UPDATE SET discovery_sources = excluded.discovery_sources,
             proposed_role = excluded.proposed_role, reason = excluded.reason,
             rule_version = excluded.rule_version,
-            llm_suggestion = COALESCE(excluded.llm_suggestion, trial_publication.llm_suggestion),
+            llm_suggestion = excluded.llm_suggestion,
             text_available = excluded.text_available
         """, (nct, pmid, json.dumps(sorted(origins)), proposal.role, proposal.reason,
-              RULE_VERSION, json.dumps(assistant) if assistant else None, passages))
+              proposal.version, json.dumps(assistant) if assistant else None, passages))
     link_id = conn.execute("SELECT link_id FROM trial_publication WHERE nct_id=? AND pmid=?",
                            (nct, pmid)).fetchone()[0]
     conn.execute("UPDATE evidence SET is_current = 0 WHERE link_id = ?", (link_id,))
