@@ -134,9 +134,7 @@ def read_full_text(pmcid):
         return [], ("Europe PMC", status, f"{pmcid}: {error}")
 
 
-def refresh_trial(nct_id, full_text=True, assistant=None):
-    nct = normalize_nct(nct_id)
-    # Finish network work before opening a SQLite write transaction.
+def registry_trial(nct):
     try:
         data = json.loads(sources.fetch(f"{sources.REGISTRY}/api/v2/studies/{nct}"))
         trial, sites, outcomes, refs = sources.registry_record(data)
@@ -148,11 +146,41 @@ def refresh_trial(nct_id, full_text=True, assistant=None):
         raise TrialFetchError(f"Could not retrieve the registry record for {nct}. Try again.") from error
     if trial["nct_id"] != nct:
         raise TrialFetchError(f"The registry did not return the requested ID {nct}.")
+    return trial, sites, outcomes, refs
+
+
+def registry_origins(refs):
     origins = {}
     for ref in refs:
         if ref.get("pmid"):
             origins.setdefault(ref["pmid"], set()).add(
-                f"ClinicalTrials.gov {ref.get('type', 'reference').lower()} reference")
+                f"ClinicalTrials.gov {(ref.get('type') or 'reference').lower()} reference")
+    return origins
+
+
+def saved_trial(conn, nct):
+    return conn.execute("""
+        SELECT retrieved_at FROM source_run
+        WHERE nct_id=? AND provider IN ('ClinicalTrials.gov', 'Local snapshot')
+        AND status='ok' ORDER BY run_id DESC LIMIT 1
+        """, (nct,)).fetchone()
+
+
+def classify_paper(trial, outcomes, passages, full, proposal, model):
+    access = "Abstract only" if len(passages) > 1 else "Title only"
+    if full:
+        proposal = classify(trial, outcomes, passages + full)
+        access = "Abstract and full text" if len(passages) > 1 else "Title and full text"
+    if model is not None:
+        proposal = hybrid.classify_live(model, trial, outcomes, passages, proposal)
+    return proposal, access
+
+
+def refresh_trial(nct_id, full_text=True, assistant=None):
+    nct = normalize_nct(nct_id)
+    # Finish network work before opening a SQLite write transaction.
+    trial, sites, outcomes, refs = registry_trial(nct)
+    origins = registry_origins(refs)
     runs = [("ClinicalTrials.gov", "ok", f"{len(refs)} registry references.")]
     try:
         ids = sources.search_pubmed(nct)
@@ -196,19 +224,12 @@ def refresh_trial(nct_id, full_text=True, assistant=None):
 
     links = []
     for paper, passages, proposal in proposed:
-        access = "Abstract only" if len(passages) > 1 else "Title only"
-        full = full_texts.get(paper.get("pmcid"))
-        all_passages = passages
-        if full:
-            all_passages = passages + full
-            proposal = classify(trial, outcomes, all_passages)
-            access = "Abstract and full text"
-        if model is not None:
-            proposal = hybrid.classify_live(model, trial, outcomes, passages, proposal)
+        full = full_texts.get(paper.get("pmcid"), [])
+        proposal, access = classify_paper(trial, outcomes, passages, full, proposal, model)
         suggestion = None
         if assistant and proposal.role is None and proposal.ambiguous:
             try:
-                suggestion = suggest_role(assistant, trial, outcomes, all_passages, proposal)
+                suggestion = suggest_role(assistant, trial, outcomes, passages + full, proposal)
             except Exception as error:
                 runs.append(("Optional LLM", "failed", type(error).__name__))
         links.extend(collect_links(trial, paper, proposal, origins[paper["pmid"]], access, suggestion))

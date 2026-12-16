@@ -1,0 +1,61 @@
+/* Workspace layout and typography */
+:root {
+  --ink: #1d1a36;
+  --muted: #5f5a77;
+  --border: #e4dff4;
+  --violet: #6539e8;
+}
+.stMainBlockContainer { max-width: 1390px; padding: 2.4rem clamp(1rem, 4vw, 3.5rem) 3rem; }
+[data-testid="stHeader"] {background: transparent;}
+[data-testid="stSidebar"] {background: #f0edff; border-right: 1px solid var(--border);}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {padding-top: 1rem;}
+h1, h2, h3 { letter-spacing: -.034em; }
+.stMarkdown a {text-underline-offset: 3px;}
+:focus-visible {outline: 2px solid #6539e8; outline-offset: 3px;}
+
+.brand {display:flex; align-items:center; gap:.7rem; margin:.45rem 0 1.65rem; color:var(--ink); font-weight:800; font-size:1.13rem;}
+.brand-mark {display:grid; place-items:center; width:2.3rem; height:2.3rem; border-radius:.75rem; background:var(--violet); color:white; font-weight:800;}
+.side-stat {display:flex; justify-content:space-between; gap:.6rem; font-size:.88rem; color:var(--muted); padding:.35rem 0;}
+.side-stat strong {color:var(--ink); font-variant-numeric:tabular-nums;}
+
+/* Saturated violet and indigo frame the search workspace. */
+.masthead {position:relative; isolation:isolate; overflow:hidden; padding:clamp(1.25rem, 3vw, 2.1rem) clamp(1.25rem, 4vw, 2.65rem); margin-bottom:.45rem; border-radius:1.4rem; color:white; background:linear-gradient(112deg,#3720a3,#632be7 64%,#5123cf); box-shadow:0 12px 27px #4628b826;}
+.masthead::after {content:""; position:absolute; z-index:-1; width:23rem; height:23rem; right:-3.5rem; top:-7.2rem; background:repeating-radial-gradient(circle at center,transparent 0 24px,#dbcbff52 25px 26px); transform:rotate(-13deg) scaleX(1.24); mask-image:linear-gradient(90deg,transparent,#000 54%); pointer-events:none;}
+.masthead h1 {font-size:clamp(2rem, 4.1vw, 3.65rem); margin:0; padding:0; line-height:1.06; color:white;}
+.masthead p {color:#f2eaff; font-size:clamp(.95rem, 1.5vw, 1.1rem); margin:.6rem 0 0; max-width:43rem;}
+[data-testid="stForm"], [data-testid="stVerticalBlockBorderWrapper"] > div {border-radius:1rem;}
+[data-testid="stForm"] {background:#fff; border-color:var(--border); padding:1rem;}
+[data-testid="stForm"] [data-baseweb="input"],
+[data-testid="stForm"] [data-baseweb="textarea"],
+[data-testid="stForm"] [data-baseweb="select"] > div {background:#f7f5ff; border-color:var(--border);}
+[data-testid="stFormSubmitButton"] button, .stButton button {border-radius:.65rem; font-weight:650;}
+[data-testid="stExpander"] details {background:white; border-color:var(--border); border-radius:.8rem;}
+[data-testid="stExpander"] summary {padding:.7rem .85rem;}
+[data-testid="stExpander"] summary p {line-height:1.4; overflow-wrap:anywhere;}
+[data-testid="stDataFrame"] {border-radius:.65rem; overflow:hidden;}
+
+.trial-summary {padding:.4rem 0 .15rem;}
+.trial-summary h2 {margin:.55rem 0 .1rem; padding:0; line-height:1.12; font-size:clamp(1.45rem, 2.6vw, 2.45rem); overflow-wrap:anywhere;}
+.trial-summary p {margin:.5rem 0 0; color:var(--muted); max-width:76ch;}
+.pill-row {display:flex; flex-wrap:wrap; gap:.42rem; align-items:center;}
+.pill {display:inline-flex; align-items:center; border-radius:99px; padding:.22rem .62rem; font-size:.77rem; font-weight:750; color:#4932a4; background:#ebe4ff; line-height:1.35;}
+.pill.teal {color:#075b50; background:#c7f7eb;}
+.pill.gold {color:#714600; background:#ffe7a6;}
+.pill.neutral {color:#514a64; background:#eeebf6;}
+.pill.coral {color:#912e52; background:#ffd9e7;}
+.stats {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.65rem; margin:.1rem 0 .45rem;}
+.stat {min-width:0; padding:.78rem .9rem; background:#fff; border:1px solid var(--border); border-top:3px solid #8763f4; border-radius:.8rem;}
+.stat.gold {border-top-color:#edab21;}
+.stat.teal {border-top-color:#13b89a;}
+.stat.coral {border-top-color:#ea5993;}
+.stat strong {display:block; color:var(--ink); font-size:1.58rem; font-variant-numeric:tabular-nums; line-height:1.15;}
+.stat span {color:var(--muted); font-size:.83rem; line-height:1.2; display:block; margin-top:.28rem;}
+.source-excerpt {border-left:3px solid #a889fa; border-radius:0 .55rem .55rem 0; margin:0; background:#f5f1ff; padding:.68rem .8rem; overflow-wrap:anywhere; white-space:pre-wrap;}
+@media (max-width: 700px) {
+  .masthead::after {opacity:.45; right:-11rem;}
+  .stats {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .stMainBlockContainer {padding-top:2.8rem;}
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {scroll-behavior:auto !important;}
+}
