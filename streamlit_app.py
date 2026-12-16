@@ -9,6 +9,7 @@ import streamlit as st
 
 from tracker import hybrid, service, store
 from tracker.rules import ROLES
+from ui.ontology import show_ontology
 
 st.set_page_config(page_title="Trial Evidence", page_icon="🔎", layout="wide")
 st.markdown(f"<style>{(Path(__file__).parent / 'ui/workspace.css').read_text()}</style>",
@@ -332,7 +333,7 @@ with store.database() as conn:
 with st.sidebar, store.database() as conn:
     st.markdown('<div class="brand"><span class="brand-mark" aria-hidden="true">✚</span>Trial Evidence</div>',
                 unsafe_allow_html=True)
-    page = st.radio("Workspace", ["Trial evidence", "SQLite tables"])
+    page = st.radio("Workspace", ["Trial evidence", "SQLite tables", "Ontology"])
     saved = {row["nct_id"]: row["acronym"] or row["title"] for row in store.rows(conn, """
         SELECT nct_id, acronym, title FROM trial WHERE title IS NOT NULL ORDER BY nct_id
         """)}
@@ -350,5 +351,9 @@ with st.sidebar, store.database() as conn:
 if page == "SQLite tables":
     with store.database() as conn:
         show_database(conn)
+elif page == "Ontology":
+    masthead("Evidence ontology", "See how trials, papers, evidence and reviews connect in SQLite.")
+    with store.database() as conn:
+        show_ontology(conn)
 else:
     show_lookup()
