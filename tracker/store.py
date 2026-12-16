@@ -1,21 +1,40 @@
 import json
 import os
+import shutil
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from tracker.rules import ROLES
 
 TABLES = ("trial", "study_site", "registered_outcome", "publication",
           "trial_publication", "evidence", "review_event", "source_run")
 ROOT = Path(__file__).resolve().parents[1]
-DB_PATH = Path(os.environ.get("EVIDENCE_DB", ROOT / "data" / "evidence.sqlite3"))
+LOCAL_DB_PATH = ROOT / "data" / "evidence.sqlite3"
+PRELOADED_DB_PATH = ROOT / "data" / "preloaded.sqlite3"
+DB_PATH = Path(os.environ.get("EVIDENCE_DB", LOCAL_DB_PATH))
+
+
+def install_snapshot(path):
+    """Publish a complete writable copy without replacing a database created by another session."""
+    with TemporaryDirectory(dir=path.parent) as directory:
+        copy = Path(directory) / path.name
+        shutil.copyfile(PRELOADED_DB_PATH, copy)
+        try:
+            # Linking the completed copy publishes it atomically. Removing the temporary
+            # name leaves the writable database separate from the bundled snapshot.
+            os.link(copy, path)
+        except FileExistsError:
+            pass
 
 
 @contextmanager
-def database(path=DB_PATH):
-    path = Path(path)
+def database(path=None):
+    path = Path(DB_PATH if path is None else path)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if path == LOCAL_DB_PATH and not path.exists() and PRELOADED_DB_PATH.is_file():
+        install_snapshot(path)
     conn = sqlite3.connect(path, timeout=10)
     conn.row_factory = sqlite3.Row
     try:

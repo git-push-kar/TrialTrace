@@ -2,6 +2,7 @@
 __pycache__/
 .pytest_cache/
 data/*.sqlite3*
+!data/preloaded.sqlite3
 data/annotation/
 data/training/*
 !data/training/evaluation/

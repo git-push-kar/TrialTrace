@@ -8,6 +8,22 @@ from tracker.rules import Passage, classify
 
 
 class PilotTest(unittest.TestCase):
+    def test_default_database_copies_snapshot_once_and_preserves_local_changes(self):
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "preloaded.sqlite3"
+            local = Path(directory) / "evidence.sqlite3"
+            with store.database(snapshot) as conn:
+                store.initialize(conn)
+                conn.execute("INSERT INTO trial(nct_id, title) VALUES (?, ?)", (service.PILOT, "Bundled"))
+            with patch.multiple(store, DB_PATH=local, LOCAL_DB_PATH=local, PRELOADED_DB_PATH=snapshot):
+                with store.database() as conn:
+                    self.assertEqual(conn.execute("SELECT title FROM trial").fetchone()[0], "Bundled")
+                    conn.execute("UPDATE trial SET title='Local edit'")
+                with store.database() as conn:
+                    self.assertEqual(conn.execute("SELECT title FROM trial").fetchone()[0], "Local edit")
+            with store.database(snapshot) as conn:
+                self.assertEqual(conn.execute("SELECT title FROM trial").fetchone()[0], "Bundled")
+
     def test_invalid_nct_is_rejected_before_fetch(self):
         with patch.object(sources, "fetch") as fetch:
             with self.assertRaises(ValueError):
