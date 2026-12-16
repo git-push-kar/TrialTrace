@@ -1,0 +1,63 @@
+{
+  "trial": {
+    "nct_id": "NCT02278120",
+    "acronym": "MONALEESA-7",
+    "title": "Study of Efficacy and Safety in Premenopausal Women With Hormone Receptor Positive, HER2-negative Advanced Breast Cancer",
+    "sponsor": "Novartis Pharmaceuticals",
+    "status": "COMPLETED",
+    "study_type": "INTERVENTIONAL",
+    "condition": "Advanced Metastatic Breast Cancer",
+    "enrollment": 672,
+    "completion_date": "2023-04-20",
+    "source_url": "https://clinicaltrials.gov/study/NCT02278120"
+  },
+  "sites": [
+    {"facility": "Novartis Investigative Site", "city": "Bangalore", "state": "Karnataka", "country": "India"},
+    {"facility": "Novartis Investigative Site", "city": "Nashik", "state": "Maharashtra", "country": "India"},
+    {"facility": "Novartis Investigative Site", "city": "Kolkata", "state": "West Bengal", "country": "India"},
+    {"facility": "Novartis Investigative Site", "city": "Mumbai", "state": null, "country": "India"}
+  ],
+  "outcomes": [
+    {"category": "primary", "measure": "Progression Free Survival (PFS) by Investigator Assessment"},
+    {"category": "secondary", "measure": "Overall Survival (OS)"}
+  ],
+  "papers": [
+    {
+      "pmid": "29804902", "year": 2018, "expected": "primary",
+      "title": "Ribociclib plus endocrine therapy for premenopausal women with hormone-receptor-positive, advanced breast cancer (MONALEESA-7): a randomised phase 3 trial",
+      "doi": "10.1016/S1470-2045(18)30292-4",
+      "passages": [
+        ["Methods", "PubMed abstract · Methods", "The primary endpoint was investigator-assessed progression-free survival. MONALEESA-7 is registered with ClinicalTrials.gov, NCT02278120"],
+        ["Results", "PubMed abstract · Findings", "Median investigator-assessed progression-free survival was 23.8 months with ribociclib and 13.0 months with placebo.", "source summary"]
+      ]
+    },
+    {
+      "pmid": "34965945", "year": 2022, "expected": "follow_up", "pmcid": "PMC9377723",
+      "title": "Updated Overall Survival of Ribociclib plus Endocrine Therapy versus Endocrine Therapy Alone in Pre- and Perimenopausal Patients with HR+/HER2- Advanced Breast Cancer in MONALEESA-7: A Phase III Randomized Clinical Trial",
+      "doi": "10.1158/1078-0432.CCR-21-3032",
+      "passages": [
+        ["Purpose", "PubMed abstract · Purpose", "exploratory OS and additional outcomes analysis with an extended follow-up (median, 53.5 months)"],
+        ["Methods", "Full article · Patients and Methods", "MONALEESA-7 (NCT02278120) compared ribociclib plus endocrine therapy with placebo plus endocrine therapy.", "source summary", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9377723/"],
+        ["Results", "Full article · Results", "Median overall survival was 58.7 months with ribociclib and 48.0 months with placebo.", "source summary", "https://pmc.ncbi.nlm.nih.gov/articles/PMC9377723/"]
+      ]
+    },
+    {
+      "pmid": "39826197", "year": 2025, "expected": "pooled",
+      "title": "Efficacy, safety, and patient-reported outcomes across young to older age groups of patients with HR+/HER2- advanced breast cancer treated with ribociclib plus endocrine therapy in the randomized MONALEESA-2, -3, and -7 trials",
+      "doi": "10.1016/j.ejca.2025.115225",
+      "passages": [
+        ["Methods", "PubMed abstract · Methods", "The analysis pooled data from MONALEESA-2, -3, and -7 and compared age groups.", "source summary"],
+        ["Conclusions", "PubMed abstract · Conclusions", "MONALEESA-2, NCT01958021; MONALEESA-3, NCT02422615; MONALEESA-7, NCT02278120"],
+        ["Results", "PubMed abstract · Results", "The pooled analysis included 1,229 patients across three trials.", "source summary"]
+      ]
+    },
+    {
+      "pmid": "31305131", "year": 2019, "expected": "mentions",
+      "title": "MONALEESA clinical program: a review of ribociclib use in different clinical settings",
+      "doi": "10.2217/fon-2019-0130",
+      "passages": [
+        ["Abstract", "PubMed abstract", "The authors summarize previously reported findings from the MONALEESA clinical program, including MONALEESA-7.", "source summary"]
+      ]
+    }
+  ]
+}

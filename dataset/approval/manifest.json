@@ -1,0 +1,26 @@
+{
+  "snapshot_utc": "2026-12-16T14:42:06+00:00",
+  "registry_query": "AREA[StudyType]INTERVENTIONAL AND AREA[LocationCountry]India AND (AREA[ConditionMeshTerm]Neoplasms OR AREA[Condition](cancer OR carcinoma OR melanoma OR lymphoma OR leukemia OR leukaemia OR sarcoma OR myeloma OR glioma OR glioblastoma OR mesothelioma OR neoplasm OR tumor OR tumour))",
+  "registry_status": "COMPLETED",
+  "registry_total": 400,
+  "trial_count": 400,
+  "trials_with_candidates": 235,
+  "trials_without_candidates": 165,
+  "registry_pairs": 752,
+  "registry_pmids": 727,
+  "candidate_pairs": 827,
+  "candidate_pmids": 797,
+  "pubmed_only_pairs": 75,
+  "pairs_with_abstract": 806,
+  "pmids_missing_pubmed_record": [],
+  "search_hits_without_confirmed_pair": [],
+  "rule_version": "pilot-4",
+  "proposal_counts": {
+    "follow_up": 3,
+    "needs_review": 762,
+    "primary": 48,
+    "pooled": 11,
+    "mentions": 3
+  },
+  "human_labels": 0
+}
