@@ -12,7 +12,9 @@ from tracker.rules import ROLES
 from ui.ontology import show_ontology
 from ui.ontology_records import reviewed_role
 
-st.set_page_config(page_title="Trial Evidence", page_icon="🔎", layout="wide")
+APP_NAME = "TrialTrace"
+
+st.set_page_config(page_title=APP_NAME, page_icon="🔎", layout="wide")
 st.markdown(f"<style>{(Path(__file__).parent / 'ui/workspace.css').read_text()}</style>",
             unsafe_allow_html=True)
 
@@ -277,7 +279,7 @@ def fetch_trial(selected, assistant_spec):
 
 
 def show_lookup():
-    masthead("Clinical-trial evidence tracker", "Find the papers behind a trial and inspect the evidence for each proposed label.")
+    masthead(APP_NAME, "Trace clinical trials to their papers and inspect the evidence behind each proposed label.")
     selected = st.session_state.get("selected_trial", service.PILOT)
     if "trial_id_input" not in st.session_state:
         st.session_state["trial_id_input"] = selected
@@ -321,7 +323,7 @@ with store.database() as conn:
     store.initialize(conn)
     service.seed_pilot(conn)
 with st.sidebar, store.database() as conn:
-    st.markdown('<div class="brand"><span class="brand-mark" aria-hidden="true">✚</span>Trial Evidence</div>',
+    st.markdown(f'<div class="brand"><span class="brand-mark" aria-hidden="true">T</span>{APP_NAME}</div>',
                 unsafe_allow_html=True)
     page = st.radio("Workspace", ["Trial evidence", "SQLite tables", "Ontology"])
     saved = {row["nct_id"]: row["acronym"] or row["title"] for row in store.rows(conn, """

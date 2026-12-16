@@ -1,4 +1,6 @@
-# MONALEESA-7 evidence tracker
+# TrialTrace
+
+TrialTrace connects clinical trials to the papers that report their results and shows the evidence behind each proposed classification.
 
 The offline pilot opens on `NCT02278120` with four curated papers and four Indian sites. Expand a paper to see its label, reason, clickable source passages and review history. Excerpts and summaries are marked separately. The local fixture runs through the Python classifier and checks each result against the curated role.
 
@@ -30,7 +32,7 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m streamlit run streamlit_app.py
 ```
 
-Open [the local Streamlit page](http://localhost:8501). Select **SQLite tables** in the sidebar, then choose a table. Expand **Columns and relationships** to inspect primary and foreign keys. The database file is `data/evidence.sqlite3`. You can also print table counts and the absolute database path.
+Open [TrialTrace locally](http://localhost:8501). Select **SQLite tables** in the sidebar, then choose a table. Expand **Columns and relationships** to inspect primary and foreign keys. The database file is `data/evidence.sqlite3`. You can also print table counts and the absolute database path.
 
 ```powershell
 .\.venv\Scripts\python.exe -m tracker tables
@@ -40,7 +42,7 @@ Open [the local Streamlit page](http://localhost:8501). Select **SQLite tables**
 
 ## Fetch and classify a trial
 
-In Streamlit, enter any valid NCT ID and click **Fetch and classify**. The app opens saved results when available and fetches an uncached trial from its sources. Use **Refresh from sources** to update a saved trial. Expand a paper to see its proposed label, clickable evidence and the reason for any **Needs review** decision. Source failures appear under **Source coverage**.
+In TrialTrace, enter any valid NCT ID and click **Fetch and classify**. The app opens saved results when available and fetches an uncached trial from its sources. Use **Refresh from sources** to update a saved trial. Expand a paper to see its proposed label, clickable evidence and the reason for any **Needs review** decision. Source failures appear under **Source coverage**.
 
 The CLI uses the same workflow. For example:
 
