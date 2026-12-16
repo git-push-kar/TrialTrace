@@ -11,7 +11,7 @@ The offline pilot opens on `NCT02278120` with four curated papers and four India
 | Main results | Paper search, classification filters, excerpts, and the review form inside each paper | Keep the proposed label, supporting sources, and review decision together. |
 | Trial details | Sponsor, condition, enrollment, registered outcomes, sites, and source coverage | Keep registry context available alongside the papers, with details expandable on demand. |
 | SQLite tables | Paginated rows, CSV download, and schema and foreign-key inspection | Make the underlying records inspectable even when a table contains hundreds of rows. |
-| Ontology | Relationship diagram, trial–paper roles, and a column-by-column schema for every table | See how the data model fits together and which connections SQLite enforces. |
+| Ontology | Source websites, how their data flows into SQLite, trial–paper roles, and table schemas | Trace a proposed classification from its registry context and paper evidence to the saved link and review. |
 
 The visual design uses violet for navigation and primary actions, teal for verified results, and amber for items requiring review. Every status also has a text label. On narrow screens the summary tiles use two columns and the trial details stack after the papers.
 
