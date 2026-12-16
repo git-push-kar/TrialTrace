@@ -13,6 +13,8 @@ The offline pilot opens on `NCT02278120` with four curated papers and four India
 | SQLite tables | Paginated rows, CSV download, and schema and foreign-key inspection | Make the underlying records inspectable even when a table contains hundreds of rows. |
 | Ontology | Source websites, how their data flows into SQLite, trial–paper roles, and table schemas | Trace a proposed classification from its registry context and paper evidence to the saved link and review. |
 
+In **Ontology**, enter an NCT ID and choose **Open trial**. Saved trials open locally, and a new ID uses the live fetch and classification workflow. Click a node or arrow, or use **Inspect a table or connection** to see the same records. For a paper-related selection, pick a PMID to see the reason and source-linked passages for that trial–paper pair. The **Review snapshot** arrow shows the evidence IDs recorded when reviewers made their decisions.
+
 The visual design uses violet for navigation and primary actions, teal for verified results, and amber for items requiring review. Every status also has a text label. On narrow screens the summary tiles use two columns and the trial details stack after the papers.
 
 ## Run on Windows

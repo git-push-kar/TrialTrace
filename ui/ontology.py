@@ -1,11 +1,11 @@
 """Display the trial evidence ontology from the active SQLite schema."""
 
-import json
-
 import streamlit as st
 
 from tracker import service, sources, store
 from tracker.rules import ROLES
+from ui.ontology_graph import GRAPH, NODES, ROUTES, diagram
+from ui.ontology_records import display_rows, records_for, show_link_evidence
 
 TABLE_DESCRIPTIONS = {
     "trial": "One ClinicalTrials.gov registry record per NCT ID.",
@@ -65,76 +65,124 @@ def schema(conn):
     return tables
 
 
-def relationship_graph(tables, include_sources=True):
-    lines = [
-        "digraph ontology {",
-        'graph [rankdir=TB, bgcolor="transparent", pad=".16", nodesep=".28", ranksep=".52"]',
-        'node [shape=box, style="rounded,filled", fontname="Arial", fontsize=13, '
-        'fontcolor="#251943", color="#bba8ef", fillcolor="#f0eaff", margin=".16,.10"]',
-        'edge [color="#6e54b3", arrowsize=.7]',
-    ]
+def graph_items(tables, include_sources):
+    items = {}
+    # Draw the table nodes after the routes so edge targets cannot cover the nodes.
+    if include_sources:
+        for provider, (_, flows) in SOURCE_FLOWS.items():
+            for table, name, _ in flows:
+                items[f"flow:{provider}:{table}"] = {
+                    "label": f"{provider} → {table} · {name}", "kind": "source",
+                    "from": provider, "provider": provider, "table": table, "edge_label": name,
+                }
     for table in tables:
         name = table["name"]
-        label = json.dumps(name, ensure_ascii=False)
-        attrs = ', fillcolor="#6539e8", color="#6539e8", fontcolor="white"' if name == "trial_publication" else ""
-        lines.append(f"{label} [label={label}{attrs}]")
         for key in table["foreign_keys"]:
-            lines.append(f'{json.dumps(key["table"])} -> {label}')
-    names = {table["name"] for table in tables}
+            parent = key["table"]
+            if (parent, name) in ROUTES:
+                items[f"fk:{name}:{key['from']}"] = {
+                    "label": f"{parent}.{key['to']} → {name}.{key['from']}",
+                    "kind": "fk", "from": parent, "table": name,
+                    "description": RELATIONSHIP_CONTEXT.get(f"{name}.{key['from']}", ""),
+                }
     if include_sources:
-        lines.append('edge [fontname="Arial", fontsize=10, fontcolor="#086257"]')
-        for name, (_, flows) in SOURCE_FLOWS.items():
-            provider = json.dumps(name)
-            lines.append(f'{provider} [fillcolor="#caf7ec", color="#54bda8", fontcolor="#08594c"]')
-            for target, label, _ in flows:
-                if target in names:
-                    lines.append(f'{provider} -> "{target}" [label="{label}", color="#128875"]')
-        source_names = "; ".join(json.dumps(name) for name in SOURCE_FLOWS)
-        lines.append(f"{{rank=source; {source_names}}}")
-        if {"registered_outcome", "trial_publication"} <= names:
-            lines.append('registered_outcome -> trial_publication '
-                         '[label="Outcome context", style=dashed, color="#a15a15", '
-                         'fontcolor="#825017", constraint=false]')
-    if {"review_event", "evidence"} <= names:
-        lines += [
-            "{rank=same; evidence; review_event}",
-            'review_event -> evidence [style=dashed, color="#a15a15", constraint=false]',
-        ]
-    return "\n".join([*lines, "}"])
+        items["context:outcome"] = {
+            "label": "Registered primary outcomes → paper classification", "kind": "context",
+            "context": "outcome", "from": "registered_outcome", "table": "trial_publication",
+            "edge_label": "Outcome context",
+            "description": "These are the registered primary outcomes available to the classifier. "
+                           "A particular outcome is cited as evidence when the paper analysis supports that link.",
+        }
+    items["context:review"] = {
+        "label": "Review → evidence saved at review time", "kind": "context",
+        "context": "review", "from": "review_event", "table": "evidence", "edge_label": "Review snapshot",
+        "description": "The review stores the IDs of the evidence available when the decision was made.",
+    }
+    for table in tables:
+        name = table["name"]
+        if name in NODES:
+            items[f"table:{name}"] = {"label": name, "kind": "fk", "table": name,
+                                      "description": TABLE_DESCRIPTIONS.get(name, "")}
+    if include_sources:
+        for provider in SOURCE_FLOWS:
+            items[f"site:{provider}"] = {"label": provider, "kind": "source", "provider": provider}
+    return items
 
 
-def show_example(conn):
-    row = conn.execute("""
-        SELECT link_id, proposed_role, reason FROM trial_publication
-        WHERE nct_id=? AND pmid='29804902'
-        """, (service.PILOT,)).fetchone()
-    if not row:
+def choose_trial(conn, fetch):
+    nct = st.session_state.get("selected_trial", service.PILOT)
+    if "ontology_trial_id" not in st.session_state:
+        st.session_state["ontology_trial_id"] = nct
+    with st.form("ontology_lookup"):
+        field, button = st.columns([3, 1], vertical_alignment="bottom")
+        entered = field.text_input("Trial ID", key="ontology_trial_id")
+        submitted = button.form_submit_button("Open trial", type="primary", use_container_width=True)
+    if submitted:
+        try:
+            nct = service.normalize_nct(entered)
+        except ValueError as error:
+            st.warning(str(error))
+        else:
+            st.session_state["selected_trial"] = nct
+            trial = conn.execute("SELECT title FROM trial WHERE nct_id=?", (nct,)).fetchone()
+            if not trial or not trial["title"]:
+                fetch(nct, None)
+    return nct
+
+
+def show_selection(conn, nct, trial, selected, item):
+    st.subheader("Linked records")
+    st.markdown(f"**{item['label']}**")
+    if item.get("description"):
+        st.caption(item["description"])
+    provider = item.get("provider")
+    table = item.get("table")
+    context = item.get("context")
+    if provider:
+        url, flows = SOURCE_FLOWS[provider]
+        st.link_button(f"Open {provider} ↗", url)
+        if table is None:
+            source_tables = {target: name for target, name, _ in flows}
+            table = st.selectbox("Source records", source_tables, format_func=source_tables.__getitem__,
+                                 key=f"ontology-source:{nct}:{provider}")
+    if not trial:
+        st.info(f"No local records for {nct}. Open a saved trial or fetch this ID to explore its records.")
         return
-    with st.expander("Worked example · MONALEESA-7 primary paper"):
-        st.markdown(f'`{service.PILOT}` → `trial_publication` → `PMID 29804902`')
-        for item in store.rows(conn, """
-            SELECT kind, excerpt, source_url, source_format
-            FROM evidence WHERE link_id=? AND is_current=1
-              AND kind IN ('registered_outcome', 'result')
-            ORDER BY CASE kind WHEN 'registered_outcome' THEN 0 ELSE 1 END, evidence_id
-            """, (row["link_id"],)):
-            title = "Registered outcome" if item["kind"] == "registered_outcome" else "Reported result"
-            provider = "ClinicalTrials.gov" if item["source_format"] == "registry" else item["source_format"]
-            st.markdown(f"**{title}** · [{provider} ↗]({item['source_url']})")
-            st.text(item["excerpt"])
-        st.markdown(f"**Proposed label** · {ROLES.get(row['proposed_role'], 'Needs review')}")
-        st.text(row["reason"])
+    if context == "outcome":
+        table = "registered_outcome"
+    records = records_for(conn, nct, table, provider=provider, context=context)
+    if not records:
+        st.info(f"No matching saved records for {nct}.")
+        return
+    st.caption(f"{nct} · {len(records):,} matching rows")
+    display_rows(records, table, nct, trial["source_url"])
+    links = store.trial_links(conn, nct)
+    show_link_evidence(conn, links, records, nct, selected, table, context)
 
 
-def show_ontology(conn):
+def show_ontology(conn, fetch):
     tables = schema(conn)
+    nct = choose_trial(conn, fetch)
+    trial = conn.execute("SELECT * FROM trial WHERE nct_id=?", (nct,)).fetchone()
     st.subheader("Sources and relationships")
+    st.caption(f"{nct} · {trial['title']}" if trial and trial["title"] else nct)
     view = st.radio("Diagram view", ["Sources and context", "SQLite tables"], horizontal=True)
     with_sources = view == "Sources and context"
-    st.caption("Teal arrows show where data comes from. Violet arrows show foreign keys, from parent to child. "
-               "Dashed amber arrows show how information is used across tables." if with_sources else
-               "Solid arrows connect a parent row to its related rows. The dashed arrow shows which evidence a review recorded.")
-    st.graphviz_chart(relationship_graph(tables, with_sources), use_container_width=True)
+    st.caption("Click a table, website or arrow. Teal arrows trace sources, violet arrows show foreign keys, "
+               "and dashed amber arrows show how information is used across tables." if with_sources else
+               "Click a table or arrow. Solid arrows show foreign keys. The dashed arrow shows a review’s saved evidence.")
+    items = graph_items(tables, with_sources)
+    key = f"ontology-selection:{nct}:{with_sources}"
+    selected = st.session_state.get(key, "table:trial")
+    result = GRAPH(data={"svg": diagram(items), "selected": selected, "layout": view},
+                   key="ontology-graph", on_clicked_change=lambda: None)
+    if isinstance(result.clicked, str) and result.clicked in items:
+        st.session_state[key] = result.clicked
+    options = sorted(items, key=lambda token: not token.startswith("table:"))
+    selected = st.selectbox("Inspect a table or connection", options, index=options.index("table:trial"),
+                            format_func=lambda value: items[value]["label"], key=key)
+    show_selection(conn, nct, trial, selected, items[selected])
+
     st.markdown(
         "**Trials and papers have a many-to-many relationship.** "
         "`trial_publication` joins them. One paper can have a different role for each linked trial, "
@@ -158,7 +206,6 @@ def show_ontology(conn):
         "`trial_publication`. The `evidence` rows preserve the passage, its section and its source link. "
         "Reviewer decisions are recorded separately in `review_event`."
     )
-    show_example(conn)
 
     st.subheader("Connections by field")
     connections = [

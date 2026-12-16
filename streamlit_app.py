@@ -354,6 +354,6 @@ if page == "SQLite tables":
 elif page == "Ontology":
     masthead("Evidence ontology", "See how trials, papers, evidence and reviews connect in SQLite.")
     with store.database() as conn:
-        show_ontology(conn)
+        show_ontology(conn, fetch_trial)
 else:
     show_lookup()
