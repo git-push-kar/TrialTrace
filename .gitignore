@@ -3,4 +3,7 @@ __pycache__/
 .pytest_cache/
 data/*.sqlite3*
 data/annotation/
-data/training/
+data/training/*
+!data/training/evaluation/
+data/training/evaluation/*
+!data/training/evaluation/text_classifier.joblib
