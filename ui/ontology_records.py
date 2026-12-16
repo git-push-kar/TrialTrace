@@ -105,6 +105,23 @@ def other_trial_links(conn, nct, pmids):
         """, (nct, *pmids))
 
 
+def current_evidence(conn, link_id):
+    return store.rows(conn, """
+        SELECT * FROM evidence WHERE link_id=? AND is_current=1 ORDER BY evidence_id
+        """, (link_id,))
+
+
+def show_evidence_passage(row, selection, *, badge="", expanded=False):
+    kind = row["kind"].replace("_", " ").capitalize()
+    heading = f"{kind} · {row['section']} · {row['source_format']}"
+    with st.expander(f"{badge} · {heading}" if badge else heading, expanded=expanded):
+        st.text(row["excerpt"])
+        if row["kind"] == "model_signal":
+            st.caption("Removing this passage lowered the model’s score for its suggested label.")
+        st.link_button(f"Open source · {row['locator']}", row["source_url"],
+                       key=f"ontology-excerpt:{selection}:{row.get('review_id')}:{row['evidence_id']}")
+
+
 def show_link_evidence(conn, links, records, nct, selection, table, context):
     if table not in ("publication", "trial_publication", "evidence", "review_event") and context != "outcome":
         return
@@ -144,18 +161,9 @@ def show_paper_detail(conn, link, selection, *, evidence=None, context=None, exp
         st.caption("Saved review snapshots can include passages superseded during a later refresh.")
     elif evidence is None:
         st.caption("Current saved passages for this link, across all sources.")
-        evidence = store.rows(conn, """
-            SELECT * FROM evidence WHERE link_id=? AND is_current=1 ORDER BY evidence_id
-            """, (link["link_id"],))
+        evidence = current_evidence(conn, link["link_id"])
     if not evidence:
         st.info("No saved passages are available for this link.")
     for row in evidence:
-        kind = row["kind"].replace("_", " ").capitalize()
-        snapshot = f" · Review {row['review_id']}" if context == "review" else ""
-        with st.expander(f"{kind} · {row['section']} · {row['source_format']}{snapshot}",
-                         expanded=expand_evidence):
-            st.text(row["excerpt"])
-            if row["kind"] == "model_signal":
-                st.caption("Removing this passage lowered the model’s score for its suggested label.")
-            st.link_button(f"Open source · {row['locator']}", row["source_url"],
-                           key=f"ontology-excerpt:{selection}:{row.get('review_id')}:{row['evidence_id']}")
+        snapshot = f"Review {row['review_id']}" if context == "review" else ""
+        show_evidence_passage(row, selection, badge=snapshot, expanded=expand_evidence)

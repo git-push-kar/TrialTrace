@@ -17,6 +17,8 @@ In **Ontology**, enter an NCT ID and choose **Open trial**. Saved trials open lo
 
 The default **Trial records** view draws the selected NCT ID, each PMID and its saved evidence as nodes. Paper arrows show the reviewed label when available or the current proposal. **Paper relationships** filters the graph and **Paper page** shows the next set of papers. Click a teal NCT node for a pooled paper to open that trial’s graph at the same PMID and compare its label and evidence. If the node shares several visible papers and none is selected, choose which PMID to carry over. The **Sources and context** and **SQLite tables** views show schema-level connections and provenance.
 
+Select a pooled paper and switch **Paper view** to **Compare linked trials** to see two saved trial–paper links side by side. The comparison highlights different labels, review statuses, reasons and evidence. Expand any passage to read it and open its source.
+
 The visual design uses violet for navigation and primary actions, teal for verified results, and amber for items requiring review. Every status also has a text label. On narrow screens the summary tiles use two columns and the trial details stack after the papers.
 
 ## Run on Windows

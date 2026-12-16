@@ -3,7 +3,8 @@ import unittest
 from contextlib import closing
 
 from tracker import service, store
-from ui.ontology_records import other_trial_links, records_for
+from ui.ontology_records import current_evidence, other_trial_links, records_for
+from ui.paper_comparison import comparison_differences, comparison_fields
 from ui.trial_graph import record_items, shared_paper
 
 
@@ -67,3 +68,33 @@ class OntologyRecordsTest(unittest.TestCase):
         self.assertEqual(shared_paper(papers, "33769862"), "33769862")
         self.assertIsNone(shared_paper(papers, "29804902"))
         self.assertEqual(shared_paper({"39826197": "Only paper"}, None), "39826197")
+
+    def test_paper_comparison_uses_each_links_own_reason_review_and_current_passages(self):
+        with closing(sqlite3.connect(":memory:")) as conn:
+            conn.row_factory = sqlite3.Row
+            store.initialize(conn)
+            service.seed_pilot(conn)
+            pmid = "39826197"
+            left = next(link for link in store.trial_links(conn, service.PILOT) if link["pmid"] == pmid)
+            other = other_trial_links(conn, service.PILOT, [pmid])[0]
+            left_passages = current_evidence(conn, left["link_id"])
+            other_passages = current_evidence(conn, other["link_id"])
+            changed, shared, left_only, right_only = comparison_differences(
+                comparison_fields(left), comparison_fields(other), left_passages, other_passages,
+            )
+            self.assertEqual(changed, {"Review status", "Reviewer note"})
+            self.assertEqual(len(shared), len(left_passages))
+            self.assertFalse(left_only or right_only)
+
+            conn.execute("UPDATE trial_publication SET proposed_role='follow_up', reason=? WHERE link_id=?",
+                         ("Later analysis of this trial.", other["link_id"]))
+            conn.execute("UPDATE evidence SET is_current=0 WHERE evidence_id=?", (other_passages[0]["evidence_id"],))
+            other = other_trial_links(conn, service.PILOT, [pmid])[0]
+            changed, shared, left_only, right_only = comparison_differences(
+                comparison_fields(left), comparison_fields(other), left_passages,
+                current_evidence(conn, other["link_id"]),
+            )
+            self.assertTrue({"Paper label", "Proposed label", "Classification reason"} <= changed)
+            self.assertEqual(len(shared), len(left_passages) - 1)
+            self.assertEqual(len(left_only), 1)
+            self.assertFalse(right_only)

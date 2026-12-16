@@ -10,6 +10,7 @@ from tracker import store
 from tracker.rules import ROLES
 from ui.ontology_graph import GRAPH, diagram
 from ui.ontology_records import display_rows, other_trial_links, records_for, reviewed_role, show_paper_detail
+from ui.paper_comparison import show_paper_comparison
 
 
 LABELS = {**ROLES, "review": "Needs review", "excluded": "Excluded"}
@@ -184,9 +185,22 @@ def show_trial_graph(conn, nct, trial, focus_pmid=None):
         previous = comparison[2]
         if st.button(f"Back to {previous} · PMID {link['pmid']}", key=f"trial-graph-back:{nct}"):
             open_linked_trial(previous, link["pmid"])
+    pmid = link["pmid"]
+    related = others_by_paper[pmid] if pmid in pooled_pmids else other_trial_links(conn, nct, [pmid])
+    if related:
+        base = next(candidate for candidate in visible if candidate["pmid"] == pmid)
+        same_paper = [base, *related]
+        if any(reviewed_role(candidate)[0] == "pooled" for candidate in same_paper):
+            mode = st.radio("Paper view", ["Details", "Compare linked trials"], horizontal=True,
+                            key=f"trial-paper-view:{nct}:{pmid}")
+            if mode == "Compare linked trials":
+                preferred = link["nct_id"]
+                if preferred == nct and comparison and (nct, pmid) == comparison[:2]:
+                    preferred = comparison[2]
+                show_paper_comparison(conn, pmid, same_paper, nct, preferred)
+                return
     st.text(link["title"])
     if link["pmid"] in pooled_pmids:
-        related = others_by_paper[link["pmid"]]
         linked_ids = sorted({other["nct_id"] for other in related} | {nct})
         linked_ids.remove(link["nct_id"])
         st.caption(f"Other saved NCT links · {', '.join(linked_ids)}" if linked_ids else
