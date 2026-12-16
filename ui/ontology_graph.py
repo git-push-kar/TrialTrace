@@ -48,9 +48,15 @@ GRAPH = st.components.v2.component(
         .source {--fill:#caf7ec; --line:#087262; --ink:#08594c;}
         .context {--line:#98601a; --ink:#75420c;}
         .hub {--fill:#6539e8; --line:#5125ca; --ink:white;}
+        .paper {--fill:#f0eaff; --line:#7053b8; --ink:#32216c;}
+        .passage {--fill:#e8f7ff; --line:#28769b; --ink:#184b64;}
+        .cohort, .pooled {--fill:#caf7ec; --line:#087262; --ink:#08594c;}
+        .review {--line:#98601a; --ink:#75420c;}
+        .excluded {--line:#68657b; --ink:#56516b;}
         .box {fill:var(--fill); stroke:var(--line); stroke-width:1.5;}
         .route {fill:none; stroke:var(--line); stroke-width:1.5; pointer-events:none;}
         .context .route {stroke-dasharray:5 4;}
+        .cohort .route {stroke-dasharray:5 3;}
         .hit {fill:none; stroke:transparent; stroke-width:17; pointer-events:stroke;}
         .edge-label {font-size:12px; fill:var(--ink); stroke:#fcfaff; stroke-width:6; paint-order:stroke; stroke-linejoin:round;}
         .item:hover .box, .item:focus-visible .box, .item[aria-pressed=true] .box {stroke-width:4;}
@@ -58,12 +64,13 @@ GRAPH = st.components.v2.component(
         .item[aria-pressed=true] .edge-label, .item:focus-visible .edge-label {text-decoration:underline;}
         .item:focus-visible {outline:none;}
         text {text-anchor:middle; dominant-baseline:middle; fill:var(--ink);}
+        .node-subtitle {font-size:11px; font-weight:500;}
     """,
     js="""
         export default function({parentElement, data, setTriggerValue}) {
             const canvas = parentElement.querySelector(".canvas");
             if (canvas.dataset.layout !== data.layout) {
-                // Markup is generated from the fixed schema and source map, never paper text.
+                // Python escapes text and attributes before assembling the diagram.
                 canvas.innerHTML = data.svg;
                 canvas.dataset.layout = data.layout;
             }
@@ -92,9 +99,10 @@ GRAPH = st.components.v2.component(
 )
 
 
-def diagram(items):
-    arrows = {"fk": "#7053b8", "source": "#087262", "context": "#98601a"}
-    parts = ['<svg viewBox="0 0 1040 492" role="group" aria-label="Interactive ontology graph"><defs>']
+def diagram(items, *, height=492, name="Interactive ontology graph"):
+    arrows = {"fk": "#7053b8", "source": "#087262", "context": "#98601a", "passage": "#28769b",
+              "pooled": "#087262", "cohort": "#087262", "review": "#98601a", "excluded": "#68657b"}
+    parts = [f'<svg viewBox="0 0 1040 {height}" role="group" aria-label="{escape(name)}"><defs>']
     for kind, color in arrows.items():
         parts.append(f'<marker id="arrow-{kind}" viewBox="0 0 10 10" markerWidth="7" markerHeight="7" '
                      f'refX="9" refY="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="{color}"/></marker>')
@@ -102,8 +110,8 @@ def diagram(items):
     for key, item in items.items():
         attrs = (f'role="button" tabindex="0" aria-pressed="false" data-item="{escape(key)}" '
                  f'aria-label="{escape(item["label"])}"')
-        if "from" in item:
-            curve, x, y = ROUTES[item["from"], item["table"]]
+        if "route" in item or "from" in item:
+            curve, x, y = item["route"] if "route" in item else ROUTES[item["from"], item["table"]]
             kind = item["kind"]
             label = escape(item.get("edge_label", ""))
             edge_text = f'<text class="edge-label" x="{x}" y="{y}">{label}</text>' if label else ""
@@ -111,8 +119,13 @@ def diagram(items):
                          f'<path class="hit" d="{curve}"/><path class="route" d="{curve}" '
                          f'marker-end="url(#arrow-{kind})"/>{edge_text}</g>')
         else:
-            x, y, width = NODES[item["label"]]
+            x, y, width = item["box"] if "box" in item else NODES[item["label"]]
             kind = "hub" if item["label"] == "trial_publication" else item["kind"]
-            parts.append(f'<g {attrs} class="item {kind}"><rect class="box" x="{x - width / 2}" y="{y - 23}" '
-                         f'width="{width}" height="46" rx="13"/><text x="{x}" y="{y}">{escape(item["label"])}</text></g>')
+            title = escape(item.get("title", item["label"]))
+            subtitle = escape(item.get("subtitle", ""))
+            text_y = y - 7 if subtitle else y
+            secondary = f'<text class="node-subtitle" x="{x}" y="{y + 10}">{subtitle}</text>' if subtitle else ""
+            parts.append(f'<g {attrs} class="item {kind}"><title>{escape(item["label"])}</title>'
+                         f'<rect class="box" x="{x - width / 2}" y="{y - 23}" '
+                         f'width="{width}" height="46" rx="13"/><text x="{x}" y="{text_y}">{title}</text>{secondary}</g>')
     return "".join([*parts, "</svg>"])

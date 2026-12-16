@@ -79,6 +79,32 @@ def display_rows(records, table, nct, trial_url):
     })
 
 
+def reviewed_role(link):
+    if link["decision"] == "verify":
+        return link["reviewed_role"], "Verified"
+    if link["decision"] == "exclude":
+        return "excluded", "Excluded"
+    if link["decision"] == "defer" or not link["proposed_role"]:
+        return "review", "Needs review"
+    return link["proposed_role"], "Proposed"
+
+
+def other_trial_links(conn, nct, pmids):
+    """Return other saved trial links for these PMIDs, with their own reviews."""
+    if not pmids:
+        return []
+    placeholders = ", ".join("?" for _ in pmids)
+    return store.rows(conn, f"""
+        SELECT l.*, t.acronym, t.title AS trial_title, t.source_url, p.title,
+               r.decision, r.role AS reviewed_role, r.reason AS review_reason
+        FROM trial_publication l JOIN trial t USING(nct_id) JOIN publication p USING(pmid)
+        LEFT JOIN review_event r ON r.review_id = (
+            SELECT MAX(review_id) FROM review_event WHERE link_id=l.link_id
+        )
+        WHERE l.nct_id<>? AND l.pmid IN ({placeholders}) ORDER BY l.nct_id, l.pmid
+        """, (nct, *pmids))
+
+
 def show_link_evidence(conn, links, records, nct, selection, table, context):
     if table not in ("publication", "trial_publication", "evidence", "review_event") and context != "outcome":
         return
@@ -94,11 +120,16 @@ def show_link_evidence(conn, links, records, nct, selection, table, context):
         format_func=lambda value: f"PMID {options[value]['pmid']} · {options[value]['title']}",
         key=f"ontology-paper:{nct}:{selection}",
     )
-    link = options[link_id]
+    evidence = [row for row in records if row["link_id"] == link_id] if context == "review" else None
+    show_paper_detail(conn, options[link_id], selection, evidence=evidence, context=context)
+
+
+def show_paper_detail(conn, link, selection, *, evidence=None, context=None, expand_evidence=False):
+    """Show the proposal and excerpts for one specific trial–paper pair."""
     origin = " · ".join(json.loads(link["discovery_sources"]))
     st.markdown(f"[PubMed {link['pmid']} ↗]({sources.PUBMED}/{link['pmid']}/)")
     st.caption(f"Discovery sources · {origin or 'No discovery source recorded'}")
-    st.markdown(f"**{nct} · Proposed label** · {ROLES.get(link['proposed_role'], 'Needs review')}")
+    st.markdown(f"**{link['nct_id']} · Proposed label** · {ROLES.get(link['proposed_role'], 'Needs review')}")
     st.text(link["reason"])
     if link["decision"] == "verify":
         st.markdown(f"**Verified label** · {ROLES[link['reviewed_role']]}")
@@ -111,18 +142,18 @@ def show_link_evidence(conn, links, records, nct, selection, table, context):
 
     if context == "review":
         st.caption("Saved review snapshots can include passages superseded during a later refresh.")
-        evidence = [row for row in records if row["link_id"] == link_id]
-    else:
+    elif evidence is None:
         st.caption("Current saved passages for this link, across all sources.")
         evidence = store.rows(conn, """
             SELECT * FROM evidence WHERE link_id=? AND is_current=1 ORDER BY evidence_id
-            """, (link_id,))
+            """, (link["link_id"],))
     if not evidence:
         st.info("No saved passages are available for this link.")
     for row in evidence:
         kind = row["kind"].replace("_", " ").capitalize()
         snapshot = f" · Review {row['review_id']}" if context == "review" else ""
-        with st.expander(f"{kind} · {row['section']} · {row['source_format']}{snapshot}"):
+        with st.expander(f"{kind} · {row['section']} · {row['source_format']}{snapshot}",
+                         expanded=expand_evidence):
             st.text(row["excerpt"])
             if row["kind"] == "model_signal":
                 st.caption("Removing this passage lowered the model’s score for its suggested label.")

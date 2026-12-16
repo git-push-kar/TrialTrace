@@ -6,6 +6,7 @@ from tracker import service, sources, store
 from tracker.rules import ROLES
 from ui.ontology_graph import GRAPH, NODES, ROUTES, diagram
 from ui.ontology_records import display_rows, records_for, show_link_evidence
+from ui.trial_graph import show_trial_graph
 
 TABLE_DESCRIPTIONS = {
     "trial": "One ClinicalTrials.gov registry record per NCT ID.",
@@ -164,9 +165,14 @@ def show_ontology(conn, fetch):
     tables = schema(conn)
     nct = choose_trial(conn, fetch)
     trial = conn.execute("SELECT * FROM trial WHERE nct_id=?", (nct,)).fetchone()
+    view = st.radio("Diagram view", ["Trial records", "Sources and context", "SQLite tables"], horizontal=True)
+    if view == "Trial records":
+        if trial and trial["title"]:
+            st.caption(f"{nct} · {trial['title']}")
+        show_trial_graph(conn, nct, trial)
+        return
     st.subheader("Sources and relationships")
     st.caption(f"{nct} · {trial['title']}" if trial and trial["title"] else nct)
-    view = st.radio("Diagram view", ["Sources and context", "SQLite tables"], horizontal=True)
     with_sources = view == "Sources and context"
     st.caption("Click a table, website or arrow. Teal arrows trace sources, violet arrows show foreign keys, "
                "and dashed amber arrows show how information is used across tables." if with_sources else

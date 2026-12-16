@@ -3,7 +3,8 @@ import unittest
 from contextlib import closing
 
 from tracker import service, store
-from ui.ontology_records import records_for
+from ui.ontology_records import other_trial_links, records_for
+from ui.trial_graph import record_items
 
 
 class OntologyRecordsTest(unittest.TestCase):
@@ -34,3 +35,28 @@ class OntologyRecordsTest(unittest.TestCase):
             self.assertNotIn(evidence_id, {row["evidence_id"] for row in current})
             self.assertIn(evidence_id, {row["evidence_id"] for row in review})
             self.assertFalse(records_for(conn, "NCT01958021", "evidence", context="review"))
+
+    def test_pooled_graph_has_other_trial_nodes_and_link_specific_evidence(self):
+        with closing(sqlite3.connect(":memory:")) as conn:
+            conn.row_factory = sqlite3.Row
+            store.initialize(conn)
+            service.seed_pilot(conn)
+            nct = service.PILOT
+            trial = records_for(conn, nct, "trial")[0]
+            pooled = next(link for link in store.trial_links(conn, nct) if link["pmid"] == "39826197")
+            others = other_trial_links(conn, nct, [pooled["pmid"]])
+            link_id = pooled["link_id"]
+            passages = [row for row in records_for(conn, nct, "evidence") if row["link_id"] == link_id]
+            graph, _ = record_items(trial, [pooled], {link_id: passages}, {pooled["pmid"]: others})
+            self.assertEqual(graph[f"label:{link_id}"]["edge_label"], "Pools results")
+            self.assertEqual({key for key in graph if key.startswith("trial:")},
+                             {"trial:NCT01958021", "trial:NCT02422615"})
+            for other in others:
+                edge = graph[f"cohort:{other['link_id']}"]
+                self.assertEqual(edge["link"]["nct_id"], other["nct_id"])
+                self.assertEqual(edge["link"]["pmid"], pooled["pmid"])
+            self.assertTrue(passages)
+            for passage in passages:
+                node = graph[f"evidence:{passage['evidence_id']}"]
+                self.assertEqual(node["link"]["link_id"], link_id)
+                self.assertEqual(node["evidence"]["source_url"], passage["source_url"])

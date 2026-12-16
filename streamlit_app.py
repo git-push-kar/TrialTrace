@@ -10,6 +10,7 @@ import streamlit as st
 from tracker import hybrid, service, store
 from tracker.rules import ROLES
 from ui.ontology import show_ontology
+from ui.ontology_records import reviewed_role
 
 st.set_page_config(page_title="Trial Evidence", page_icon="🔎", layout="wide")
 st.markdown(f"<style>{(Path(__file__).parent / 'ui/workspace.css').read_text()}</style>",
@@ -38,17 +39,6 @@ def masthead(title, description):
 
 def pill(text, color=""):
     return f'<span class="pill {color}">{escape(text)}</span>'
-
-
-def reviewed_role(link):
-    decision = link["decision"]
-    if decision == "verify":
-        return link["reviewed_role"], "Verified"
-    if decision == "exclude":
-        return "excluded", "Excluded"
-    if decision == "defer" or not link["proposed_role"]:
-        return "review", "Needs review"
-    return link["proposed_role"], "Proposed"
 
 
 def review_form(link):
@@ -352,7 +342,7 @@ if page == "SQLite tables":
     with store.database() as conn:
         show_database(conn)
 elif page == "Ontology":
-    masthead("Evidence ontology", "See how trials, papers, evidence and reviews connect in SQLite.")
+    masthead("Evidence ontology", "Explore a trial’s papers and evidence, or trace how the data was collected.")
     with store.database() as conn:
         show_ontology(conn, fetch_trial)
 else:
