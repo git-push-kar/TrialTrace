@@ -111,6 +111,13 @@ def graph_items(tables, include_sources):
 
 
 def choose_trial(conn, fetch):
+    focus_pmid = None
+    if navigation := st.session_state.pop("ontology_navigation", None):
+        nct, focus_pmid = navigation
+        previous = st.session_state.get("selected_trial", service.PILOT)
+        st.session_state["ontology_comparison"] = (nct, focus_pmid, previous)
+        st.session_state["selected_trial"] = nct
+        st.session_state["ontology_trial_id"] = nct
     nct = st.session_state.get("selected_trial", service.PILOT)
     if "ontology_trial_id" not in st.session_state:
         st.session_state["ontology_trial_id"] = nct
@@ -125,10 +132,11 @@ def choose_trial(conn, fetch):
             st.warning(str(error))
         else:
             st.session_state["selected_trial"] = nct
+            st.session_state.pop("ontology_comparison", None)
             trial = conn.execute("SELECT title FROM trial WHERE nct_id=?", (nct,)).fetchone()
             if not trial or not trial["title"]:
                 fetch(nct, None)
-    return nct
+    return nct, focus_pmid
 
 
 def show_selection(conn, nct, trial, selected, item):
@@ -163,13 +171,13 @@ def show_selection(conn, nct, trial, selected, item):
 
 def show_ontology(conn, fetch):
     tables = schema(conn)
-    nct = choose_trial(conn, fetch)
+    nct, focus_pmid = choose_trial(conn, fetch)
     trial = conn.execute("SELECT * FROM trial WHERE nct_id=?", (nct,)).fetchone()
     view = st.radio("Diagram view", ["Trial records", "Sources and context", "SQLite tables"], horizontal=True)
     if view == "Trial records":
         if trial and trial["title"]:
             st.caption(f"{nct} · {trial['title']}")
-        show_trial_graph(conn, nct, trial)
+        show_trial_graph(conn, nct, trial, focus_pmid)
         return
     st.subheader("Sources and relationships")
     st.caption(f"{nct} · {trial['title']}" if trial and trial["title"] else nct)

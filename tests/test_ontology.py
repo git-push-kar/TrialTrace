@@ -4,7 +4,7 @@ from contextlib import closing
 
 from tracker import service, store
 from ui.ontology_records import other_trial_links, records_for
-from ui.trial_graph import record_items
+from ui.trial_graph import record_items, shared_paper
 
 
 class OntologyRecordsTest(unittest.TestCase):
@@ -51,6 +51,7 @@ class OntologyRecordsTest(unittest.TestCase):
             self.assertEqual(graph[f"label:{link_id}"]["edge_label"], "Pools results")
             self.assertEqual({key for key in graph if key.startswith("trial:")},
                              {"trial:NCT01958021", "trial:NCT02422615"})
+            self.assertEqual(list(graph["trial:NCT01958021"]["papers"]), ["39826197"])
             for other in others:
                 edge = graph[f"cohort:{other['link_id']}"]
                 self.assertEqual(edge["link"]["nct_id"], other["nct_id"])
@@ -60,3 +61,9 @@ class OntologyRecordsTest(unittest.TestCase):
                 node = graph[f"evidence:{passage['evidence_id']}"]
                 self.assertEqual(node["link"]["link_id"], link_id)
                 self.assertEqual(node["evidence"]["source_url"], passage["source_url"])
+
+    def test_shared_paper_prefers_the_active_pmid_and_avoids_an_arbitrary_choice(self):
+        papers = {"39826197": "First paper", "33769862": "Second paper"}
+        self.assertEqual(shared_paper(papers, "33769862"), "33769862")
+        self.assertIsNone(shared_paper(papers, "29804902"))
+        self.assertEqual(shared_paper({"39826197": "Only paper"}, None), "39826197")

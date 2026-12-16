@@ -21,6 +21,17 @@ def paper_group(link):
     return f"{LABELS[role]} · {status}" if role in ROLES else LABELS[role]
 
 
+def shared_paper(papers, active_pmid):
+    if active_pmid in papers:
+        return active_pmid
+    return next(iter(papers)) if len(papers) == 1 else None
+
+
+def open_linked_trial(nct, pmid):
+    st.session_state["ontology_navigation"] = (nct, pmid)
+    st.rerun()
+
+
 def record_items(trial, links, evidence_by_link, others_by_paper):
     """Lay out five paper branches at a time, reusing a node for each connected NCT ID."""
     edges, nodes = {}, {}
@@ -69,7 +80,8 @@ def record_items(trial, links, evidence_by_link, others_by_paper):
                 name = other["acronym"] or other["trial_title"] or "Linked trial"
                 nodes[node_id] = {"label": f"Linked trial {other_nct} · {name}", "kind": "cohort",
                                   "nct": other_nct, "box": (125, start + index * 58, 200),
-                                  "title": other_nct, "subtitle": shorten(name, width=31)}
+                                  "title": other_nct, "subtitle": shorten(name, width=31), "papers": {}}
+            nodes[node_id]["papers"][pmid] = link["title"]
             origin_y = nodes[node_id]["box"][1]
             label = LABELS[reviewed_role(other)[0]]
             path = f"M225 {origin_y} C285 {origin_y} 299 {paper_y + 11} 360 {paper_y + 11}"
@@ -81,19 +93,25 @@ def record_items(trial, links, evidence_by_link, others_by_paper):
     return {**edges, **nodes}, start - 23
 
 
-def show_trial_graph(conn, nct, trial):
+def show_trial_graph(conn, nct, trial, focus_pmid=None):
     st.subheader("Trial, papers and evidence")
     if not trial:
         st.info(f"No records are saved for {nct}. Open a trial to see its graph.")
         return
     links = store.trial_links(conn, nct)
-    st.caption("Click a trial, paper, evidence node or labeled arrow to inspect the saved record. "
-               "Paper arrows show the verified label or current proposal. Teal trial nodes show other saved NCT links for pooled papers.")
+    focus_index = next((i for i, link in enumerate(links) if link["pmid"] == focus_pmid), None)
+    st.caption("Click a paper, evidence node or labeled arrow to inspect its record. "
+               "Click a teal trial node to open its graph with the shared paper selected.")
+    if focus_pmid and focus_index is None:
+        st.warning(f"PMID {focus_pmid} is no longer linked to {nct}.")
     counts = {"all": len(links), **{key: 0 for key in LABELS}}
     for link in links:
         counts[reviewed_role(link)[0]] += 1
     roles = ["all", *(role for role in LABELS if counts[role])]
     filter_col, search_col, page_col = st.columns([1, 1.55, 0.7])
+    if focus_index is not None:
+        st.session_state[f"trial-graph-role:{nct}"] = "all"
+        st.session_state[f"trial-graph-query:{nct}"] = ""
     role = filter_col.selectbox("Paper relationships", roles,
                                 format_func=lambda value: f"{LABELS.get(value, 'All papers')} ({counts[value]})",
                                 key=f"trial-graph-role:{nct}")
@@ -104,6 +122,10 @@ def show_trial_graph(conn, nct, trial):
         and (not query or query in (link["title"] or "").casefold() or query in link["pmid"])
     ]
     view_key = f"{nct}:{role}:{sha256(query.encode()).hexdigest()[:10]}"
+    if focus_index is not None:
+        focus_page = focus_index // PAGE_SIZE + 1
+        st.session_state[f"trial-graph-page:{view_key}"] = focus_page
+        st.session_state[f"trial-graph-selection:{view_key}:{focus_page}"] = f"paper:{links[focus_index]['link_id']}"
     max_page = max(1, (len(filtered) + PAGE_SIZE - 1) // PAGE_SIZE)
     page = page_col.number_input("Paper page", min_value=1, max_value=max_page, step=1,
                                  key=f"trial-graph-page:{view_key}") if max_page > 1 else 1
@@ -131,22 +153,37 @@ def show_trial_graph(conn, nct, trial):
         selected = st.session_state[key] = "trial"
     result = GRAPH(data={"svg": svg, "selected": selected,
                          "layout": sha256(svg.encode()).hexdigest()},
-                   key="trial-record-graph", on_clicked_change=lambda: None)
+                   key=f"trial-record-graph:{nct}", on_clicked_change=lambda: None)
     if isinstance(result.clicked, str) and result.clicked in items:
         st.session_state[key] = result.clicked
     options = sorted(items, key=lambda token: "box" not in items[token])
     selected = st.selectbox("Inspect a graph record or relationship", options,
                             format_func=lambda token: items[token]["label"], key=key)
     item = items[selected]
+    active_key = f"trial-graph-active-paper:{view_key}:{page}"
+    if "papers" in item:
+        papers = item["papers"]
+        if pmid := shared_paper(papers, st.session_state.get(active_key)):
+            open_linked_trial(item["nct"], pmid)
+        pmid = st.selectbox(f"Choose a shared paper for {item['nct']}", papers, index=None,
+                            format_func=lambda value: f"PMID {value} · {papers[value]}",
+                            key=f"trial-graph-shared-paper:{view_key}:{page}:{item['nct']}")
+        if pmid:
+            open_linked_trial(item["nct"], pmid)
+        return
     if "link" not in item:
-        selected_nct = item.get("nct", nct)
-        st.subheader(f"Trial {selected_nct}")
-        rows = records_for(conn, selected_nct, "trial")
-        display_rows(rows, "trial", selected_nct, rows[0]["source_url"])
+        st.subheader(f"Trial {nct}")
+        display_rows([dict(trial)], "trial", nct, trial["source_url"])
         return
 
     link = item["link"]
+    st.session_state[active_key] = link["pmid"]
     st.subheader("Paper label and evidence")
+    comparison = st.session_state.get("ontology_comparison")
+    if comparison and (nct, link["pmid"]) == comparison[:2]:
+        previous = comparison[2]
+        if st.button(f"Back to {previous} · PMID {link['pmid']}", key=f"trial-graph-back:{nct}"):
+            open_linked_trial(previous, link["pmid"])
     st.text(link["title"])
     if link["pmid"] in pooled_pmids:
         related = others_by_paper[link["pmid"]]
